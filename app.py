@@ -103,7 +103,9 @@ def make_store_scene():
         </div>
         <div class="shop3d-live"><span></span> CUSTOMER SIMULATION</div>
       </div>
-      <div id="shop3d-scene"></div>
+      <div id="shop3d-scene">
+        <div id="shop3d-status">Loading 3D shop…</div>
+      </div>
       <div class="shop3d-legend">
         <span>🚪 Entrance</span>
         <span>🛍️ Product shelves</span>
@@ -145,15 +147,55 @@ def make_store_scene():
       .shop3d-hint {padding:0 18px 14px;color:#8295a9;font-size:10px}
     </style>
 
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+      #shop3d-status {
+        position:absolute; inset:0; display:flex; align-items:center;
+        justify-content:center; padding:24px; text-align:center;
+        color:#eaf2fa; font:14px Arial; background:#172b3d;
+        z-index:2;
+      }
+      #shop3d-status.error { color:#ffd0c9; line-height:1.6; }
+    </style>
     <script>
     (() => {
       const host = document.getElementById("shop3d-scene");
-      if (!host || !window.THREE) {
-        host.innerHTML = "<p style='padding:24px;color:white'>3D library could not load. Check your internet connection.</p>";
-        return;
+      const status = document.getElementById("shop3d-status");
+      if (!host) return;
+
+      function showError(message) {
+        if (status) {
+          status.className = "error";
+          status.innerHTML = message;
+          status.style.display = "flex";
+        }
       }
+
+      function loadScript(urls, index, callback) {
+        if (index >= urls.length) {
+          showError(
+            "The 3D library could not be downloaded.<br><br>" +
+            "Please check your internet connection, firewall or browser content blocker, " +
+            "then refresh this page."
+          );
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = urls[index];
+        script.onload = callback;
+        script.onerror = () => loadScript(urls, index + 1, callback);
+        document.head.appendChild(script);
+      }
+
+      function startShop() {
+        if (!window.THREE) {
+          showError("Three.js loaded incorrectly. Please refresh the page.");
+          return;
+        }
+        if (!THREE.OrbitControls) {
+          showError("The 3D camera controls could not load. Please refresh the page.");
+          return;
+        }
+        if (status) status.style.display = "none";
 
       const productList = __PRODUCTS__;
       const scene = new THREE.Scene();
@@ -417,6 +459,26 @@ def make_store_scene():
         renderer.setSize(w,h);
       });
       resizeObserver.observe(host);
+      } // end startShop
+
+      // Load Three.js first, then OrbitControls. Try jsDelivr, then cdnjs/unpkg.
+      loadScript(
+        [
+          "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js",
+          "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+        ],
+        0,
+        () => {
+          loadScript(
+            [
+              "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js",
+              "https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"
+            ],
+            0,
+            startShop
+          );
+        }
+      );
     })();
     </script>
     """.replace("__PRODUCTS__", products_data)
@@ -443,7 +505,7 @@ with st.sidebar:
 
 # The 3D shop scene is a browser-side Three.js animation.
 st.subheader("Explore the virtual shop")
-components.html(make_store_scene(), height=690, scrolling=False)
+components.html(make_store_scene(), height=730, scrolling=False)
 
 @st.fragment(run_every="5s")
 def live_metrics():
